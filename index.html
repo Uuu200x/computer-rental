@@ -23,8 +23,12 @@ header p{margin:0;color:var(--muted)}
 .chip[aria-pressed="true"] small{color:inherit;opacity:.8}.chip:disabled{opacity:.45;cursor:not-allowed}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.85rem;color:var(--muted);margin:4px 0 14px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-.room{overflow-x:auto}.board{min-width:420px;margin:0 auto;max-width:560px}
-.front{text-align:center;font-size:.8rem;color:var(--muted);border-bottom:2px solid var(--line);padding-bottom:6px;margin-bottom:16px}
+.room{overflow-x:auto}.board{min-width:460px;margin:0 auto;max-width:620px}
+.front{text-align:center;font-size:.8rem;color:var(--muted);border-bottom:2px solid var(--line);padding-bottom:6px;margin-bottom:14px}
+.front-seat-wrap{display:flex;justify-content:center;margin:0 auto 18px}
+.front-seat-box{width:84px;text-align:center}.front-seat-box small,.side-labels{display:block;color:var(--muted);font-size:.78rem;margin-bottom:6px}
+.side-labels{display:grid;grid-template-columns:repeat(3,1fr) 28px repeat(3,1fr);gap:10px;text-align:center;margin:0 0 8px}
+.side-labels .left{grid-column:1/4}.side-labels .right{grid-column:5/8}
 .rows{display:grid;gap:14px}.row{display:grid;grid-template-columns:repeat(3,1fr) 28px repeat(3,1fr);gap:10px;align-items:center}
 .pc{position:relative;border:2px solid var(--free);background:var(--free-bg);color:var(--ink);border-radius:8px 8px 4px 4px;padding:8px 0 10px;font:inherit;font-weight:600;cursor:pointer}
 .pc::after{content:"";position:absolute;left:50%;bottom:-8px;width:18px;height:4px;margin-left:-9px;background:var(--line);border-radius:0 0 3px 3px}
@@ -83,7 +87,7 @@ input,select{border-radius:12px}
 <section class="card login" id="login" hidden>
 <div class="tabs"><button class="chip" id="tIn" aria-pressed="true">เข้าสู่ระบบ</button><button class="chip" id="tUp" aria-pressed="false">สมัครสมาชิก</button></div>
 <label id="nameRow" hidden>ชื่อ-นามสกุล<input id="name" autocomplete="name" placeholder="เช่น สมชาย ใจดี"></label>
-<label>รหัสนักศึกษา<input id="sid" inputmode="numeric" maxlength="11" placeholder="เช่น 6612345678"></label>
+<label>รหัสนักศึกษา<input id="sid" inputmode="numeric"  placeholder="เช่น 6612345678"></label>
 <label>รหัสผ่าน (อย่างน้อย 6 ตัวอักษร)<input id="pw" type="password" autocomplete="current-password"></label>
 <button class="btn" id="enter">เข้าสู่ระบบ</button>
 <p class="msg" id="lmsg" role="status"></p>
@@ -103,7 +107,12 @@ input,select{border-radius:12px}
 <span><i style="background:var(--unavailable);border:2px solid var(--danger)"></i>ใช้งานไม่ได้ชั่วคราว</span>
 </div>
 <p class="warn" id="availabilityNote" hidden></p>
-<div class="room"><div class="board"><div class="front">หน้าห้อง / โต๊ะอาจารย์</div><div class="rows" id="rows"></div></div></div>
+<div class="room"><div class="board">
+<div class="front">หน้าห้อง / โต๊ะอาจารย์</div>
+<div class="front-seat-wrap"><div class="front-seat-box"><small>โต๊ะอาจารย์</small><div class="pc" style="cursor:default;background:var(--bg);border-color:var(--line)">โต๊ะอาจารย์</div></div></div>
+<div class="side-labels"><span class="left">ฝั่งซ้าย</span><span class="right">ฝั่งขวา</span></div>
+<div class="rows" id="rows"></div>
+</div></div>
 </main>
 <aside class="side">
 <p class="time-alert" id="timeAlert" role="status" aria-live="polite" hidden></p>
@@ -151,18 +160,21 @@ const SB_KEY="sb_publishable_JG5pC_vBKMoZSBIb7s_VJA_JwZYurqi";
 
 const $=id=>document.getElementById(id);
 const OPEN=9*60,CLOSE=17*60,STEP=15,MAXM=240;
-const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
-const nice=s=>new Date(s+"T00:00").toLocaleDateString("th-TH",{weekday:"short",day:"numeric",month:"short"});
+const iso=d=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Bangkok",year:"numeric",month:"2-digit",day:"2-digit"}).format(d);
+const bangkokToday=()=>iso(new Date());
+const addDays=(s,n)=>{const [y,m,d]=s.split("-").map(Number);return new Date(Date.UTC(y,m-1,d+n)).toISOString().slice(0,10)};
+const nice=s=>new Date(s+"T12:00:00+07:00").toLocaleDateString("th-TH",{timeZone:"Asia/Bangkok",weekday:"short",day:"numeric",month:"short"});
 const clock=s=>new Date(s).toLocaleTimeString("th-TH",{timeZone:"Asia/Bangkok",hour:"2-digit",minute:"2-digit"});
 const hm=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
 const mins=t=>+t.slice(0,2)*60+ +t.slice(3,5);
 const em=s=>s+"@student.labbooking.com";
-const DAYS=(()=>{const a=[],n=new Date();for(let i=0;a.length<7;i++){const d=new Date(n.getFullYear(),n.getMonth(),n.getDate()+i);if(d.getDay()!==0&&d.getDay()!==6)a.push(iso(d))}return a})();
+const DAYS=(()=>{const a=[],today=bangkokToday();for(let i=0;a.length<7;i++){const d=addDays(today,i),dow=new Date(d+"T00:00:00Z").getUTCDay();if(dow!==0&&dow!==6)a.push(d)}return a})();
 const TABLE={student:"students",computer:"computers",booking:"bookings"};
-let sb=null,user=null,mode="in",rows=[],mine=[],computers=[],disabledComputers=new Set(),modalRequestKey="",modalOpen=false,walkinStart=null,state={date:DAYS[0],start:null,end:null,pc:null};
+let sb=null,user=null,mode="in",rows=[],mine=[],computers=[],disabledComputers=new Set(),closedDays=[],modalRequestKey="",modalOpen=false,walkinStart=null,state={date:DAYS[0],start:null,end:null,pc:null};
 const say=(id,cls,t)=>{$(id).className="msg "+cls;$(id).textContent=t};
-const nowM=()=>{const n=new Date();return n.getHours()*60+n.getMinutes()};
-const isToday=()=>state.date===iso(new Date());
+const nowM=()=>{const p=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Bangkok",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date());const v=Object.fromEntries(p.map(x=>[x.type,x.value]));return Number(v.hour)*60+Number(v.minute)};
+const isToday=()=>state.date===bangkokToday();
+const isClosedDate=d=>closedDays.some(x=>x.day===d);
 const requestKey=b=>[b.book_date,b.computer_id,b.start_time.slice(0,5),b.end_time.slice(0,5)].join("|");
 const noShowDeadline=b=>new Date(b.book_date+"T"+b.start_time.slice(0,8)+"+07:00").getTime()+20*60*1000;
 const isNoShowBooking=b=>b.status==="no_show"||(b.status==="approved"&&!b.checked_in_at&&Date.now()>=noShowDeadline(b));
@@ -234,7 +246,7 @@ function thErr(e){const m=e.message||"";if(/Invalid login/i.test(m))return"ย�
 $("enter").onclick=async()=>{
 if(!sb){say("lmsg","err","ยังไม่ได้ใส่ anon key");return}
 const sid=$("sid").value.trim(),pw=$("pw").value,name=$("name").value.trim();
-if(!/^\d{8,11}$/.test(sid)||pw.length<6||(mode==="up"&&!name)){say("lmsg","err","กรอกข้อมูลให้ครบ (รหัสนักศึกษา 8–11 หลัก รหัสผ่านอย่างน้อย 6 ตัว)");return}
+if(!/^\d+$/.test(sid)||pw.length<6||(mode==="up"&&!name)){say("lmsg","err","กรอกข้อมูลให้ครบ (รหัสนักศึกษาเป็นตัวเลข ไม่จำกัดความยาว และรหัสผ่านอย่างน้อย 6 ตัว)");return}
 $("enter").disabled=true;say("lmsg","","กำลังดำเนินการ...");
 let r;
 try{
@@ -263,7 +275,7 @@ const md=u.user_metadata||{};
 const p=await sb.from(TABLE.student).select("full_name,student_id").eq("id",u.id).maybeSingle();
 if(p.error){user=null;view();say("lmsg","err","อ่านข้อมูลนักศึกษาไม่สำเร็จ: "+p.error.message);return}
 let profile=p.data;
-const emailSid=(u.email||"").match(/^(\d{8,11})@student\.labbooking\.com$/i);
+const emailSid=(u.email||"").match(/^(\d+)@student\.labbooking\.com$/i);
 const sid=(emailSid&&emailSid[1])||md.student_id||loginSid||"";
 if(!profile){
 if(!sid){await sb.auth.signOut();user=null;view();say("lmsg","err","ไม่พบรหัสนักศึกษาในบัญชี กรุณาเข้าสู่ระบบใหม่ด้วยรหัสนักศึกษา");return}
@@ -278,48 +290,56 @@ function view(){const on=!!user;$("login").hidden=on;$("app").hidden=!on;$("bar"
 
 async function load(){
 if(!user)return;
-const [a,b,c,d,e]=await Promise.all([
+const [a,b,c,d,e,f]=await Promise.all([
 sb.from(TABLE.booking).select("computer_id,start_time,end_time,user_id,status").eq("book_date",state.date).in("status",["pending","approved"]),
-sb.from(TABLE.booking).select("id,computer_id,book_date,start_time,end_time,status").eq("user_id",user.id).gte("book_date",iso(new Date())).order("book_date").order("start_time"),
+sb.from(TABLE.booking).select("id,computer_id,book_date,start_time,end_time,status").eq("user_id",user.id).gte("book_date",bangkokToday()).order("book_date").order("start_time"),
 sb.from(TABLE.computer).select("id,room,active").eq("active",true).order("id"),
 sb.from("disabled_computers").select("computer_id"),
-sb.rpc("my_booking_attendance")
+sb.rpc("my_booking_attendance"),
+sb.from("closed_days").select("day,reason").gte("day",bangkokToday()).order("day")
 ]);
-const err=a.error||b.error||c.error||d.error||e.error;
+const err=a.error||b.error||c.error||d.error||e.error||f.error;
 if(err){say("msg","err","โหลดข้อมูลไม่สำเร็จ: "+err.message);return}
 const marks={};(e.data||[]).forEach(x=>marks[x.booking_id]=x);
-rows=a.data||[];mine=(b.data||[]).map(x=>Object.assign({},x,marks[x.id]||{checked_in_at:null,checked_out_at:null}));computers=c.data||[];disabledComputers=new Set((d.data||[]).map(x=>+x.computer_id));draw()}
+rows=a.data||[];mine=(b.data||[]).map(x=>Object.assign({},x,marks[x.id]||{checked_in_at:null,checked_out_at:null}));computers=(c.data||[]).slice().sort((x,y)=>Number(x.id)-Number(y.id));disabledComputers=new Set((d.data||[]).map(x=>+x.computer_id));closedDays=f.data||[];draw()}
 
 function draw(){
 fixTimes();drawTimes();
 if(state.pc!==null&&disabledComputers.has(state.pc))state.pc=null;
-$("days").innerHTML=DAYS.map(d=>{const t=new Date(d+"T00:00");return `<button class="chip" data-d="${d}" aria-pressed="${d===state.date}">${t.toLocaleDateString("th-TH",{weekday:"short"})}<small>${t.toLocaleDateString("th-TH",{day:"numeric",month:"short"})}</small></button>`}).join("");
-const none=state.start==null;
-const unavailable=[...disabledComputers].sort((a,b)=>a-b);
-$("availabilityNote").hidden=!unavailable.length;
-if(unavailable.length)$("availabilityNote").textContent="เครื่อง "+unavailable.join(", ")+" ใช้งานไม่ได้ชั่วคราว";
-let h="";
-for(let i=0;i<computers.length;i+=6){h+='<div class="row">';
-for(let c=0;c<6&&i+c<computers.length;c++){if(c===3)h+='<span></span>';
-const pc=computers[i+c].id;
-const bs=none?[]:rows.filter(b=>b.computer_id===pc&&mins(b.start_time)<state.end&&mins(b.end_time)>state.start);
-const other=bs.some(b=>b.user_id!==user.id);
-let cls="pc",dis="",l="ว่าง";
-if(disabledComputers.has(+pc)){cls+=" unavailable";dis="disabled";l="ใช้งานไม่ได้ชั่วคราว"}
+const closed=isClosedDate(state.date),none=state.start==null;
+$("days").innerHTML=DAYS.map(d=>{const t=new Date(d+"T12:00:00+07:00"),isClosed=isClosedDate(d);return `<button class="chip" data-d="${d}" aria-pressed="${d===state.date}" ${isClosed?"disabled":""} title="${isClosed?"ปิดห้อง":""}">${t.toLocaleDateString("th-TH",{timeZone:"Asia/Bangkok",weekday:"short"})}<small>${t.toLocaleDateString("th-TH",{timeZone:"Asia/Bangkok",day:"numeric",month:"short"})}${isClosed?" · ปิด":""}</small></button>`}).join("");
+const unavailable=[...disabledComputers].sort((a,b)=>a-b),notes=[];
+if(closed){const c=closedDays.find(x=>x.day===state.date);notes.push("วันนี้ปิดห้อง"+(c&&c.reason?" · "+c.reason:""));}
+if(unavailable.length)notes.push("เครื่อง "+unavailable.join(", ")+" ใช้งานไม่ได้ชั่วคราว");
+const ordered=computers.slice().filter(x=>Number(x.id)>=1&&Number(x.id)<=24).sort((x,y)=>Number(x.id)-Number(y.id));
+const sideComputers=ordered;
+const missingIds=Array.from({length:24},(_,i)=>i+1).filter(id=>!ordered.some(x=>Number(x.id)===id));
+if(missingIds.length)notes.push("ไม่พบเครื่องหมายเลข "+missingIds.join(", "));
+if(sideComputers.length!==24)notes.push("ผังห้องควรมีเครื่องนักศึกษา 24 เครื่อง (ซ้าย 3 + ขวา 3 จำนวน 4 แถว)");
+$("availabilityNote").hidden=!notes.length;$("availabilityNote").textContent=notes.join(" | ");
+const renderSeat=pc=>{
+const bs=none?[]:rows.filter(b=>Number(b.computer_id)===Number(pc)&&mins(b.start_time)<state.end&&mins(b.end_time)>state.start);
+const other=bs.some(b=>b.user_id!==user.id);let cls="pc",dis="",l="ว่าง";
+if(closed){cls+=" unavailable";dis="disabled";l="ห้องปิด"}
+else if(disabledComputers.has(+pc)){cls+=" unavailable";dis="disabled";l="ใช้งานไม่ได้ชั่วคราว"}
 else if(none){cls+=" taken";dis="disabled";l="ปิด"}
 else if(other){cls+=" taken";dis="disabled";l="ไม่ว่าง"}
 else if(bs.length){cls+=" mine";dis="disabled";l="ของคุณ"}
-else if(state.pc===pc){cls+=" sel";l="กำลังเลือก"}
-h+=`<button class="${cls}" data-pc="${pc}" ${dis} aria-label="เครื่อง ${pc} ${l}">${pc}</button>`}
+else if(Number(state.pc)===Number(pc)){cls+=" sel";l="กำลังเลือก"}
+return `<button class="${cls}" data-pc="${pc}" ${dis} aria-label="เครื่อง ${pc} ${l}">${pc}</button>`;
+};
+let h="";
+for(let i=0;i<sideComputers.length;i+=6){h+='<div class="row">';
+for(let c=0;c<6&&i+c<sideComputers.length;c++){if(c===3)h+='<span aria-hidden="true"></span>';h+=renderSeat(sideComputers[i+c].id)}
 h+="</div>"}
 $("rows").innerHTML=h||'<p class="msg">ยังไม่มีเครื่องที่เปิดให้เช่า</p>';
 $("sum").innerHTML=none?"วันนี้หมดเวลาเช่าแล้ว เลือกวันอื่น":state.pc?`<b>เครื่อง ${state.pc}</b><br>${nice(state.date)} เวลา ${hm(state.start)}–${hm(state.end)} (${(state.end-state.start)/60} ชั่วโมง)`:`เลือกเครื่องสำหรับเวลา ${hm(state.start)}–${hm(state.end)}`;
 $("go").disabled=!state.pc;
-const currentBookings=mine.filter(b=>b.status==="pending"||(b.status==="approved"&&!isNoShowBooking(b)));
+const currentBookings=mine.filter(b=>["pending","approved"].includes(b.status)&&!isNoShowBooking(b));
 $("next").textContent=currentBookings.length?`เช่าไว้ ${currentBookings.length} รายการ (รวมไม่เกิน 4 ชั่วโมงต่อวัน)`:"ยังไม่มีรายการเช่าที่กำลังจะมาถึง";
 $("mine").innerHTML=mine.map(b=>{
 const noShow=isNoShowBooking(b);
-const status=b.status==="pending"?"รอแอดมินอนุมัติ":noShow?"ไม่เช็กอินภายใน 20 นาที · เปิดให้จองแล้ว":b.status==="approved"?"ยืนยันแล้ว":"ไม่อนุมัติ";
+const status=b.status==="pending"?"รอแอดมินอนุมัติ":noShow?"ไม่เช็กอินภายใน 20 นาที · เปิดให้จองแล้ว":b.status==="approved"?"ยืนยันแล้ว":b.status==="cancelled"?"ยกเลิกแล้ว":b.status==="declined"?"ไม่อนุมัติ":"สถานะไม่ทราบค่า";
 const progress=noShow?"":b.status!=="approved"?"":b.checked_out_at?"ใช้งานเสร็จแล้ว · เช็คอิน "+clock(b.checked_in_at)+" · เช็คเอาท์ "+clock(b.checked_out_at):b.checked_in_at?"กำลังใช้งาน · เช็คอิน "+clock(b.checked_in_at):"ยังไม่เช็คอิน";
 const canCancel=!noShow&&!b.checked_in_at&&!b.checked_out_at&&(b.status==="pending"||b.status==="approved");
 const action=b.status==="approved"&&!noShow?(b.checked_out_at?"<small>ใช้งานเสร็จแล้ว</small>":b.checked_in_at?'<button data-checkout="'+b.id+'">เช็คเอาท์</button>':'<button data-checkin="'+b.id+'">เช็คอิน</button>'):"";
@@ -328,19 +348,30 @@ return "<li><span>เครื่อง "+b.computer_id+" · "+nice(b.book_date)
 }).join("");updateCountdowns();syncBookingModal()}
 
 async function book(){
+const btn=$("go");
+if(btn.disabled)return;
+if(!state.pc||state.start==null||state.end==null||state.end<=state.start){say("msg","err","กรุณาเลือกวัน เวลา และเครื่องให้ครบก่อนส่งคำขอ");return}
+if(isClosedDate(state.date)){say("msg","err","วันนี้ปิดห้อง ไม่สามารถส่งคำขอจองได้");return}
+if(!computers.some(c=>Number(c.id)===Number(state.pc))){say("msg","err","ไม่พบเครื่องนี้ในระบบ กรุณาโหลดข้อมูลใหม่");return}
+if(disabledComputers.has(Number(state.pc))){say("msg","err","เครื่องนี้ถูกปิดใช้งานชั่วคราว กรุณาเลือกเครื่องอื่น");state.pc=null;draw();return}
+const overlaps=rows.some(b=>Number(b.computer_id)===Number(state.pc)&&mins(b.start_time)<state.end&&mins(b.end_time)>state.start);
+if(overlaps){say("msg","err","เครื่องนี้มีคำขอหรือรายการเช่าทับช่วงเวลาแล้ว กรุณาเลือกเครื่องอื่น");await load();return}
 const dur=state.end-state.start;
-const used=mine.filter(b=>b.book_date===state.date&&b.status!=="declined"&&!isNoShowBooking(b)).reduce((s,b)=>s+mins(b.end_time)-mins(b.start_time),0);
-if(used+dur>MAXM){say("msg","err","เช่าได้รวมไม่เกิน 4 ชั่วโมงต่อวัน (วันนี้เช่าไปแล้ว "+used/60+" ชั่วโมง)");return}
+const used=mine.filter(b=>b.book_date===state.date&&["pending","approved"].includes(b.status)&&!isNoShowBooking(b)).reduce((s,b)=>s+mins(b.end_time)-mins(b.start_time),0);
+if(used+dur>MAXM){say("msg","err","เช่าได้รวมไม่เกิน 4 ชั่วโมงต่อวัน (วันนี้เช่าไปแล้ว "+(used/60)+" ชั่วโมง)");return}
 const requested={book_date:state.date,computer_id:state.pc,start_time:hm(state.start),end_time:hm(state.end)};
-$("go").disabled=true;
+btn.disabled=true;
+try{
 const r=await sb.from(TABLE.booking).insert({...requested,status:"pending"});
-if(r.error)say("msg","err",r.error.code==="23P01"?"ช่วงเวลานี้มีคำขอหรือรายการเช่าอยู่แล้ว เลือกเครื่องหรือเวลาอื่น":"ส่งคำขอไม่สำเร็จ: "+r.error.message);
+if(r.error){say("msg","err",r.error.code==="23P01"?"ช่วงเวลานี้มีคำขอหรือรายการเช่าอยู่แล้ว เลือกเครื่องหรือเวลาอื่น":"ส่งคำขอไม่สำเร็จ: "+r.error.message)}
 else{
 say("msg","ok","ส่งคำขอแล้ว");modalRequestKey=requestKey(requested);modalOpen=true;$("bookingModal").hidden=false;
 $("bookingModalState").textContent="ส่งคำขอแล้ว";$("bookingModalTitle").textContent="กำลังรอแอดมินยืนยันการเช่า";
 $("bookingModalDetail").textContent=nice(requested.book_date)+" เวลา "+requested.start_time+"–"+requested.end_time+" เครื่อง "+requested.computer_id+" · รอการอนุมัติก่อนจึงจะเช็กอินใช้งานได้";
 }
-state.pc=null;await load()}
+}catch(e){say("msg","err","เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่: "+(e.message||"เกิดข้อผิดพลาด"))}
+finally{state.pc=null;await load()}
+}
 
 function walkinAvailable(pc,end){
 return !disabledComputers.has(+pc)&&!rows.some(b=>b.computer_id===+pc&&mins(b.start_time)<end&&mins(b.end_time)>walkinStart)
@@ -352,7 +383,8 @@ $("walkinPc").innerHTML=available.length?available.map(c=>`<option value="${c.id
 $("walkinSubmit").disabled=!available.length;
 }
 async function openWalkin(){
-const today=iso(new Date()),start=nowM();
+const today=bangkokToday(),start=nowM();
+if(isClosedDate(today)){say("msg","err","วันนี้ปิดห้อง ไม่สามารถส่งคำขอเข้าใช้ได้");return}
 if(start<OPEN||start>=CLOSE){say("msg","err","เข้าใช้ตอนนี้ได้ในช่วงเวลา 09:00–17:00");return}
 walkinStart=start;state.date=today;state.pc=null;await load();
 const ends=walkinEndOpts(start);
@@ -363,18 +395,23 @@ $("walkinMsg").textContent="";$("walkinDetail").textContent="เริ่มข�
 drawWalkinComputers();$("walkinModal").hidden=false;$("walkinEnd").onchange=drawWalkinComputers;
 }
 async function submitWalkin(){
-const pc=+$("walkinPc").value,end=+$("walkinEnd").value,today=iso(new Date()),dur=end-walkinStart;
+const pc=+$("walkinPc").value,end=+$("walkinEnd").value,today=bangkokToday(),dur=end-walkinStart;
 if(!pc||!walkinAvailable(pc,end)){say("walkinMsg","err","เครื่องนี้ไม่ว่างแล้ว กรุณาเลือกเครื่องอื่น");await load();drawWalkinComputers();return}
-const used=mine.filter(b=>b.book_date===today&&b.status!=="declined"&&!isNoShowBooking(b)).reduce((s,b)=>s+mins(b.end_time)-mins(b.start_time),0);
+if(isClosedDate(today)){say("walkinMsg","err","วันนี้ปิดห้อง ไม่สามารถส่งคำขอเข้าใช้ได้");return}
+if(end<=walkinStart||end>CLOSE||dur>MAXM){say("walkinMsg","err","เวลาใช้งานที่เลือกไม่ถูกต้อง");return}
+const used=mine.filter(b=>b.book_date===today&&["pending","approved"].includes(b.status)&&!isNoShowBooking(b)).reduce((s,b)=>s+mins(b.end_time)-mins(b.start_time),0);
 if(used+dur>MAXM){say("walkinMsg","err","เช่าได้รวมไม่เกิน 4 ชั่วโมงต่อวัน (วันนี้เช่าไปแล้ว "+(used/60)+" ชั่วโมง)");return}
 const requested={book_date:today,computer_id:pc,start_time:hm(walkinStart),end_time:hm(end)};
-$("walkinSubmit").disabled=true;
+const btn=$("walkinSubmit");btn.disabled=true;
+try{
 const r=await sb.from(TABLE.booking).insert({...requested,status:"pending"});
-if(r.error){say("walkinMsg","err",r.error.code==="23P01"?"เครื่องนี้มีคำขอหรือรายการเช่าทับช่วงเวลาแล้ว กรุณาเลือกเครื่องอื่น":"ส่งคำขอไม่สำเร็จ: "+r.error.message);drawWalkinComputers();return}
+if(r.error){say("walkinMsg","err",r.error.code==="23P01"?"เครื่องนี้มีคำขอหรือรายการเช่าทับช่วงเวลาแล้ว กรุณาเลือกเครื่องอื่น":"ส่งคำขอไม่สำเร็จ: "+r.error.message);return}
 closeWalkinModal();say("msg","ok","ส่งคำขอเข้าใช้แล้ว รอแอดมินอนุมัติ");modalRequestKey=requestKey(requested);modalOpen=true;$("bookingModal").hidden=false;
 $("bookingModalState").textContent="ส่งคำขอเข้าใช้แล้ว";$("bookingModalTitle").textContent="กำลังรอแอดมินยืนยันการเข้าใช้";
 $("bookingModalDetail").textContent=nice(today)+" เวลา "+requested.start_time+"–"+requested.end_time+" เครื่อง "+pc+" · เริ่มใช้งานได้หลังแอดมินอนุมัติ";
 await load();
+}catch(e){say("walkinMsg","err","เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่: "+(e.message||"เกิดข้อผิดพลาด"))}
+finally{if(!$("walkinModal").hidden)drawWalkinComputers()}
 }
 
 document.addEventListener("click",async e=>{
@@ -393,7 +430,7 @@ const msg=m.includes("booking_not_eligible_for_check_in")?"เช็คอิน
 say("msg","err","บันทึกเวลาไม่สำเร็จ: "+msg);
 }else say("msg","ok",isIn?"เช็คอินแล้ว เวลา "+clock(r.data):"เช็คเอาท์แล้ว เวลา "+clock(r.data));
 await load()}
-else if(t.dataset.del){const r=await sb.from(TABLE.booking).delete().eq("id",t.dataset.del).eq("user_id",user.id);say("msg",r.error?"err":"ok",r.error?"ยกเลิกไม่สำเร็จ":"ยกเลิกการเช่าแล้ว");await load()}
+else if(t.dataset.del){if(!confirm("ยืนยันยกเลิกการจองนี้ใช่หรือไม่?"))return;const r=await sb.from(TABLE.booking).delete().eq("id",t.dataset.del).eq("user_id",user.id).select("id");say("msg",r.error||!(r.data||[]).length?"err":"ok",r.error?"ยกเลิกไม่สำเร็จ: "+r.error.message:!(r.data||[]).length?"ไม่พบรายการ หรือไม่มีสิทธิ์ยกเลิกรายการนี้":"ยกเลิกการเช่าแล้ว");await load()}
 else if(t.id==="go")book()});
 
 setInterval(()=>{if(user)load()},20000);

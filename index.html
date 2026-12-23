@@ -87,7 +87,7 @@ input,select{border-radius:12px}
 <section class="card login" id="login" hidden>
 <div class="tabs"><button class="chip" id="tIn" aria-pressed="true">เข้าสู่ระบบ</button><button class="chip" id="tUp" aria-pressed="false">สมัครสมาชิก</button></div>
 <label id="nameRow" hidden>ชื่อ-นามสกุล<input id="name" autocomplete="name" placeholder="เช่น สมชาย ใจดี"></label>
-<label>รหัสนักศึกษา<input id="sid" inputmode="numeric"  placeholder="เช่น 6612345678"></label>
+<label id="identityLabel">รหัสนักศึกษา หรืออีเมลแอดมิน<input id="sid" autocomplete="username" placeholder="รหัสนักศึกษา หรือ admin@gmail.com"></label>
 <label>รหัสผ่าน (อย่างน้อย 6 ตัวอักษร)<input id="pw" type="password" autocomplete="current-password"></label>
 <button class="btn" id="enter">เข้าสู่ระบบ</button>
 <p class="msg" id="lmsg" role="status"></p>
@@ -246,7 +246,9 @@ function thErr(e){const m=e.message||"";if(/Invalid login/i.test(m))return"ย�
 $("enter").onclick=async()=>{
 if(!sb){say("lmsg","err","ยังไม่ได้ใส่ anon key");return}
 const sid=$("sid").value.trim(),pw=$("pw").value,name=$("name").value.trim();
-if(!/^\d+$/.test(sid)||pw.length<6||(mode==="up"&&!name)){say("lmsg","err","กรอกข้อมูลให้ครบ (รหัสนักศึกษาเป็นตัวเลข ไม่จำกัดความยาว และรหัสผ่านอย่างน้อย 6 ตัว)");return}
+const isEmail=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(sid);
+const isStudentId=/^\d+$/.test(sid);
+if(pw.length<6||(mode==="in"&&!isEmail&&!isStudentId)||(mode==="up"&&(!isStudentId||!name))){say("lmsg","err",mode==="up"?"กรอกชื่อ รหัสนักศึกษาเป็นตัวเลข และรหัสผ่านอย่างน้อย 6 ตัว":"กรอกอีเมลแอดมินหรือรหัสนักศึกษา และรหัสผ่านอย่างน้อย 6 ตัว");return}
 $("enter").disabled=true;say("lmsg","","กำลังดำเนินการ...");
 let r;
 try{
@@ -256,7 +258,7 @@ if(!r.error){
 if(!r.data.session){say("lmsg","err","สมัครแล้วแต่ยังเข้าไม่ได้ ให้ปิด Confirm email ใน Supabase");$("enter").disabled=false;return}
 const p=await sb.from(TABLE.student).insert({id:r.data.user.id,student_id:sid,full_name:name});
 if(p.error){say("lmsg","err","บันทึกโปรไฟล์ไม่สำเร็จ: "+p.error.message);$("enter").disabled=false;return}}
-}else{r=await sb.auth.signInWithPassword({email:em(sid),password:pw})}
+}else{r=await sb.auth.signInWithPassword({email:isEmail?sid:em(sid),password:pw})}
 }catch(e){$("enter").disabled=false;say("lmsg","err","เชื่อมต่อไม่ได้: "+e.message);return}
 $("enter").disabled=false;
 if(r.error){say("lmsg","err",thErr(r.error));return}
@@ -271,6 +273,10 @@ catch(e){say("notifyMsg","err","เปิดแจ้งเตือนไม่
 };
 
 async function enter(u,loginSid){
+// Admins sign in with their real email; route them directly to the admin dashboard.
+const adminCheck=await sb.from("admins").select("user_id").eq("user_id",u.id).maybeSingle();
+if(adminCheck.error){user=null;view();say("lmsg","err","ตรวจสอบสิทธิ์ Admin ไม่สำเร็จ: "+adminCheck.error.message);return}
+if(adminCheck.data){window.location.href="./admin.html";return}
 const md=u.user_metadata||{};
 const p=await sb.from(TABLE.student).select("full_name,student_id").eq("id",u.id).maybeSingle();
 if(p.error){user=null;view();say("lmsg","err","อ่านข้อมูลนักศึกษาไม่สำเร็จ: "+p.error.message);return}
